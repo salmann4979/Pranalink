@@ -6,15 +6,15 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart'
     show
-    CameraFit,
-    FlutterMap,
-    MapController,
-    MapOptions,
-    Marker,
-    MarkerLayer,
-    Polyline,
-    PolylineLayer,
-    TileLayer;
+        CameraFit,
+        FlutterMap,
+        MapController,
+        MapOptions,
+        Marker,
+        MarkerLayer,
+        Polyline,
+        PolylineLayer,
+        TileLayer;
 import 'package:geolocator/geolocator.dart'
     show Geolocator, LocationAccuracy, LocationPermission, LocationSettings, Position;
 import 'package:http/http.dart' as http;
@@ -179,8 +179,8 @@ class Sim extends ChangeNotifier {
       if (auth && token != null) 'Authorization': 'Bearer $token',
     };
     final res = await (method == 'GET'
-        ? http.get(uri, headers: headers)
-        : http.post(uri, headers: headers, body: jsonEncode(body ?? {})))
+            ? http.get(uri, headers: headers)
+            : http.post(uri, headers: headers, body: jsonEncode(body ?? {})))
         .timeout(const Duration(seconds: 6));
     final data = res.body.isEmpty ? null : jsonDecode(res.body);
     if (res.statusCode >= 400) {
@@ -188,8 +188,8 @@ class Sim extends ChangeNotifier {
       final msg = d is String
           ? d
           : (d is List && d.isNotEmpty && d.first is Map
-          ? '${(d.first as Map)['msg']}'
-          : 'Request failed (${res.statusCode})');
+              ? '${(d.first as Map)['msg']}'
+              : 'Request failed (${res.statusCode})');
       throw ApiError(res.statusCode, msg);
     }
     return data;
@@ -206,6 +206,7 @@ class Sim extends ChangeNotifier {
           },
           auth: false);
       token = r['token'] as String;
+      _admin = false;
       _paramedic = paramedic;
       _clearTrip();
       error = null;
@@ -238,8 +239,37 @@ class Sim extends ChangeNotifier {
     }
   }
 
+  // ---------- admin (panel lives inside the app) ----------
+  bool _admin = false;
+
+  /// Admin sign-in. Returns null on success, or an error message.
+  Future<String?> loginAdmin(String password) async {
+    try {
+      final r = await _req('POST', '/auth/login',
+          body: {'role': 'admin', 'username': 'admin', 'password': password},
+          auth: false);
+      token = r['token'] as String;
+      _admin = true;
+      _paramedic = false;
+      _clearTrip();
+      error = null;
+      notifyListeners();
+      return null;
+    } on ApiError catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Cannot reach the server at $baseUrl';
+    }
+  }
+
+  /// Plain API call used by the admin screens (throws ApiError).
+  Future<dynamic> adminCall(String method, String path,
+          [Map<String, dynamic>? body]) =>
+      _req(method, path, body: body);
+
   void logout() {
     token = null;
+    _admin = false;
     _clearTrip();
     notifyListeners();
   }
@@ -299,7 +329,7 @@ class Sim extends ChangeNotifier {
 
   /// Runs every second: pulls the latest trip and vitals from the backend.
   Future<void> _tick() async {
-    if (token == null || _busy) return;
+    if (token == null || _admin || _busy) return;
     _busy = true;
     try {
       if (_paramedic) {
@@ -411,10 +441,10 @@ class Sim extends ChangeNotifier {
 final sim = Sim();
 
 Color statusColor(String s) => switch (s) {
-  'Critical' => const Color(0xFFB91C1C),
-  'Attention' => const Color(0xFFB45309),
-  _ => const Color(0xFF15803D),
-};
+      'Critical' => const Color(0xFFB91C1C),
+      'Attention' => const Color(0xFFB45309),
+      _ => const Color(0xFF15803D),
+    };
 
 String mmss(int s) =>
     '${(s ~/ 60).toString().padLeft(2, '0')}:${(s % 60).toString().padLeft(2, '0')}';
@@ -424,14 +454,14 @@ class AmbulanceApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'PranaLink',
-    debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      colorSchemeSeed: const Color(0xFF0F766E),
-      useMaterial3: true,
-    ),
-    home: const SplashPage(),
-  );
+        title: 'PranaLink',
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          colorSchemeSeed: const Color(0xFF0F766E),
+          useMaterial3: true,
+        ),
+        home: const SplashPage(),
+      );
 }
 
 class Home extends StatefulWidget {
@@ -447,155 +477,155 @@ class _HomeState extends State<Home> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('PranaLink'),
-      actions: [
-        IconButton(
-          tooltip: 'Sign out',
-          icon: const Icon(Icons.logout),
-          onPressed: () {
-            sim.logout();
-            Navigator.of(context)
-                .pushReplacement(fadeRoute(const LoginPage()));
-          },
+        appBar: AppBar(
+          title: const Text('PranaLink'),
+          actions: [
+            IconButton(
+              tooltip: 'Sign out',
+              icon: const Icon(Icons.logout),
+              onPressed: () {
+                sim.logout();
+                Navigator.of(context)
+                    .pushReplacement(fadeRoute(const LoginPage()));
+              },
+            ),
+          ],
         ),
-      ],
-    ),
-    body: AnimatedSwitcher(
-      duration: const Duration(milliseconds: 300),
-      child: tab == 0
-          ? ListenableBuilder(
-        key: const ValueKey('main'),
-        listenable: sim,
-        builder: (_, __) => SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: widget.paramedic
-                ? _paramedic(context)
-                : _hospital(),
-          ),
+        body: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 300),
+          child: tab == 0
+              ? ListenableBuilder(
+                  key: const ValueKey('main'),
+                  listenable: sim,
+                  builder: (_, __) => SafeArea(
+                    child: ListView(
+                      padding: const EdgeInsets.all(16),
+                      children: widget.paramedic
+                          ? _paramedic(context)
+                          : _hospital(),
+                    ),
+                  ),
+                )
+              : DirectoryBody(
+                  key: const ValueKey('dir'),
+                  canSelect: widget.paramedic,
+                  onSelect: (label) {
+                    sim.setHospital(label);
+                    setState(() => tab = 0);
+                  },
+                ),
         ),
-      )
-          : DirectoryBody(
-        key: const ValueKey('dir'),
-        canSelect: widget.paramedic,
-        onSelect: (label) {
-          sim.setHospital(label);
-          setState(() => tab = 0);
-        },
-      ),
-    ),
-    bottomNavigationBar: NavigationBar(
-      selectedIndex: tab,
-      onDestinationSelected: (i) => setState(() => tab = i),
-      destinations: [
-        NavigationDestination(
-            icon: Icon(widget.paramedic
-                ? Icons.medical_services_outlined
-                : Icons.notifications_active_outlined),
-            label: widget.paramedic ? 'Patient trip' : 'Incoming'),
-        const NavigationDestination(
-            icon: Icon(Icons.local_hospital_outlined),
-            label: 'Kerala hospitals'),
-      ],
-    ),
-  );
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: tab,
+          onDestinationSelected: (i) => setState(() => tab = i),
+          destinations: [
+            NavigationDestination(
+                icon: Icon(widget.paramedic
+                    ? Icons.medical_services_outlined
+                    : Icons.notifications_active_outlined),
+                label: widget.paramedic ? 'Patient trip' : 'Incoming'),
+            const NavigationDestination(
+                icon: Icon(Icons.local_hospital_outlined),
+                label: 'Kerala hospitals'),
+          ],
+        ),
+      );
 
   // ---------- Paramedic screen ----------
   List<Widget> _paramedic(BuildContext context) => [
-    _monitor(),
-    const SizedBox(height: 12),
-    const LiveMapCard(),
-    const SizedBox(height: 12),
-    Card(
-      child: ListTile(
-        title: Text('Route to hospital   ETA ${mmss(sim.eta)}'),
-        subtitle: Text(!sim.sent
-            ? 'Send an alert so the hospital can prepare.'
-            : sim.ready
-            ? 'Hospital is ready for arrival.'
-            : 'Alert sent. Waiting for the hospital.'),
-      ),
-    ),
-    const SizedBox(height: 12),
-    Text('Patient', style: Theme.of(context).textTheme.titleMedium),
-    const SizedBox(height: 8),
-    TextFormField(
-      initialValue: sim.name,
-      decoration: const InputDecoration(
-          labelText: 'Name', border: OutlineInputBorder()),
-      onChanged: (v) => sim.name = v,
-    ),
-    const SizedBox(height: 10),
-    TextFormField(
-      initialValue: sim.age,
-      keyboardType: TextInputType.number,
-      decoration: const InputDecoration(
-          labelText: 'Age', border: OutlineInputBorder()),
-      onChanged: (v) => sim.age = v,
-    ),
-    const SizedBox(height: 10),
-    TextFormField(
-      initialValue: sim.complaint,
-      decoration: const InputDecoration(
-          labelText: 'Complaint', border: OutlineInputBorder()),
-      onChanged: (v) => sim.complaint = v,
-    ),
-    const SizedBox(height: 14),
-    const Text('Simulated condition'),
-    const SizedBox(height: 6),
-    SegmentedButton<Condition>(
-      segments: const [
-        ButtonSegment(value: Condition.stable, label: Text('Stable')),
-        ButtonSegment(value: Condition.attention, label: Text('Attention')),
-        ButtonSegment(value: Condition.critical, label: Text('Critical')),
-      ],
-      selected: {sim.cond},
-      onSelectionChanged: (s) => sim.setCondition(s.first),
-    ),
-    const SizedBox(height: 14),
-    SwitchListTile(
-      contentPadding: EdgeInsets.zero,
-      title: const Text('Use phone GPS (real ambulance)'),
-      subtitle: Text(sim.gpsNote ??
-          (sim.shareGps
-              ? 'Sending your location every 5 seconds.'
-              : 'Off: a demo ambulance moves on the map.')),
-      value: sim.shareGps,
-      onChanged: sim.setShareGps,
-    ),
-    const Text('Destination hospital'),
-    const SizedBox(height: 6),
-    OutlinedButton.icon(
-      icon: const Icon(Icons.local_hospital_outlined),
-      label: Align(
-          alignment: Alignment.centerLeft, child: Text(sim.hospital)),
-      onPressed: sim.sent
-          ? null
-          : () async {
-        final h = await pickHospital(context, sim.hospital);
-        if (h != null) sim.setHospital(h);
-      },
-    ),
-    const SizedBox(height: 10),
-    FilledButton(
-      onPressed: sim.sent ? null : sim.sendAlert,
-      child: Text(sim.sent ? 'Alert sent' : 'Send alert to hospital'),
-    ),
-    if (sim.sent)
-      Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: OutlinedButton(
-          onPressed: sim.completeTrip,
-          child: const Text('Complete trip (handover done)'),
+        _monitor(),
+        const SizedBox(height: 12),
+        const LiveMapCard(),
+        const SizedBox(height: 12),
+        Card(
+          child: ListTile(
+            title: Text('Route to hospital   ETA ${mmss(sim.eta)}'),
+            subtitle: Text(!sim.sent
+                ? 'Send an alert so the hospital can prepare.'
+                : sim.ready
+                    ? 'Hospital is ready for arrival.'
+                    : 'Alert sent. Waiting for the hospital.'),
+          ),
         ),
-      ),
-    if (sim.error != null)
-      Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Text(sim.error!, style: const TextStyle(color: Colors.red)),
-      ),
-  ];
+        const SizedBox(height: 12),
+        Text('Patient', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        TextFormField(
+          initialValue: sim.name,
+          decoration: const InputDecoration(
+              labelText: 'Name', border: OutlineInputBorder()),
+          onChanged: (v) => sim.name = v,
+        ),
+        const SizedBox(height: 10),
+        TextFormField(
+          initialValue: sim.age,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+              labelText: 'Age', border: OutlineInputBorder()),
+          onChanged: (v) => sim.age = v,
+        ),
+        const SizedBox(height: 10),
+        TextFormField(
+          initialValue: sim.complaint,
+          decoration: const InputDecoration(
+              labelText: 'Complaint', border: OutlineInputBorder()),
+          onChanged: (v) => sim.complaint = v,
+        ),
+        const SizedBox(height: 14),
+        const Text('Simulated condition'),
+        const SizedBox(height: 6),
+        SegmentedButton<Condition>(
+          segments: const [
+            ButtonSegment(value: Condition.stable, label: Text('Stable')),
+            ButtonSegment(value: Condition.attention, label: Text('Attention')),
+            ButtonSegment(value: Condition.critical, label: Text('Critical')),
+          ],
+          selected: {sim.cond},
+          onSelectionChanged: (s) => sim.setCondition(s.first),
+        ),
+        const SizedBox(height: 14),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Use phone GPS (real ambulance)'),
+          subtitle: Text(sim.gpsNote ??
+              (sim.shareGps
+                  ? 'Sending your location every 5 seconds.'
+                  : 'Off: a demo ambulance moves on the map.')),
+          value: sim.shareGps,
+          onChanged: sim.setShareGps,
+        ),
+        const Text('Destination hospital'),
+        const SizedBox(height: 6),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.local_hospital_outlined),
+          label: Align(
+              alignment: Alignment.centerLeft, child: Text(sim.hospital)),
+          onPressed: sim.sent
+              ? null
+              : () async {
+                  final h = await pickHospital(context, sim.hospital);
+                  if (h != null) sim.setHospital(h);
+                },
+        ),
+        const SizedBox(height: 10),
+        FilledButton(
+          onPressed: sim.sent ? null : sim.sendAlert,
+          child: Text(sim.sent ? 'Alert sent' : 'Send alert to hospital'),
+        ),
+        if (sim.sent)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: OutlinedButton(
+              onPressed: sim.completeTrip,
+              child: const Text('Complete trip (handover done)'),
+            ),
+          ),
+        if (sim.error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(sim.error!, style: const TextStyle(color: Colors.red)),
+          ),
+      ];
 
   // ---------- Hospital screen ----------
   List<Widget> _hospital() {
@@ -676,66 +706,66 @@ class _HomeState extends State<Home> {
 
   // ---------- Shared widgets ----------
   Widget _pill() => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-    decoration: BoxDecoration(
-        color: statusColor(sim.status),
-        borderRadius: BorderRadius.circular(99)),
-    child: Text(sim.status,
-        style: const TextStyle(
-            color: Colors.white, fontWeight: FontWeight.bold)),
-  );
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        decoration: BoxDecoration(
+            color: statusColor(sim.status),
+            borderRadius: BorderRadius.circular(99)),
+        child: Text(sim.status,
+            style: const TextStyle(
+                color: Colors.white, fontWeight: FontWeight.bold)),
+      );
 
   Widget _monitor() => Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-        color: const Color(0xFF0A1713),
-        borderRadius: BorderRadius.circular(12)),
-    child: Column(
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+            color: const Color(0xFF0A1713),
+            borderRadius: BorderRadius.circular(12)),
+        child: Column(
           children: [
-            const Text('Live vitals',
-                style: TextStyle(color: Color(0xFFD9FBE8))),
-            _pill(),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Live vitals',
+                    style: TextStyle(color: Color(0xFFD9FBE8))),
+                _pill(),
+              ],
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 110,
+              width: double.infinity,
+              child: CustomPaint(painter: EcgPainter(sim.ecg, sim.ecgTick)),
+            ),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              _tile('Heart rate', sim.hr.round().toString(), 'bpm'),
+              _tile('SpO2', sim.sp.round().toString(), '%'),
+              _tile('Temp', sim.tp.toStringAsFixed(1), '°C'),
+              _tile('BP', '${sim.sy.round()}/${sim.di.round()}', 'mmHg'),
+            ]),
           ],
         ),
-        const SizedBox(height: 8),
-        SizedBox(
-          height: 110,
-          width: double.infinity,
-          child: CustomPaint(painter: EcgPainter(sim.ecg, sim.ecgTick)),
-        ),
-        const SizedBox(height: 8),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          _tile('Heart rate', sim.hr.round().toString(), 'bpm'),
-          _tile('SpO2', sim.sp.round().toString(), '%'),
-          _tile('Temp', sim.tp.toStringAsFixed(1), '°C'),
-          _tile('BP', '${sim.sy.round()}/${sim.di.round()}', 'mmHg'),
-        ]),
-      ],
-    ),
-  );
+      );
 
   Widget _tile(String label, String value, String unit) => Container(
-    width: 150,
-    padding: const EdgeInsets.all(10),
-    decoration: BoxDecoration(
-        border: Border.all(color: const Color(0xFF1F3A2F)),
-        borderRadius: BorderRadius.circular(8)),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label,
-            style: const TextStyle(color: Color(0xFF8FB7A3), fontSize: 12)),
-        Text('$value $unit',
-            style: const TextStyle(
-                color: Color(0xFFD9FBE8),
-                fontSize: 22,
-                fontWeight: FontWeight.bold)),
-      ],
-    ),
-  );
+        width: 150,
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+            border: Border.all(color: const Color(0xFF1F3A2F)),
+            borderRadius: BorderRadius.circular(8)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label,
+                style: const TextStyle(color: Color(0xFF8FB7A3), fontSize: 12)),
+            Text('$value $unit',
+                style: const TextStyle(
+                    color: Color(0xFFD9FBE8),
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold)),
+          ],
+        ),
+      );
 }
 
 class EcgPainter extends CustomPainter {
@@ -969,10 +999,10 @@ class _PickerState extends State<_Picker> {
 // ================= Splash, Login, Directory =================
 
 Route<T> fadeRoute<T>(Widget page) => PageRouteBuilder<T>(
-  pageBuilder: (_, __, ___) => page,
-  transitionsBuilder: (_, a, __, c) => FadeTransition(opacity: a, child: c),
-  transitionDuration: const Duration(milliseconds: 500),
-);
+      pageBuilder: (_, __, ___) => page,
+      transitionsBuilder: (_, a, __, c) => FadeTransition(opacity: a, child: c),
+      transitionDuration: const Duration(milliseconds: 500),
+    );
 
 double ecgWave(double p) {
   double g(double c, double w, double a) =>
@@ -1014,29 +1044,29 @@ class _SplashState extends State<SplashPage>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFF06201B),
-    body: Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ScaleTransition(
-            scale: Tween(begin: .9, end: 1.15).animate(
-                CurvedAnimation(parent: _c, curve: Curves.easeInOut)),
-            child: const Icon(Icons.favorite,
-                size: 110, color: Color(0xFF14B8A6)),
+        backgroundColor: const Color(0xFF06201B),
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ScaleTransition(
+                scale: Tween(begin: .9, end: 1.15).animate(
+                    CurvedAnimation(parent: _c, curve: Curves.easeInOut)),
+                child: const Icon(Icons.favorite,
+                    size: 110, color: Color(0xFF14B8A6)),
+              ),
+              const SizedBox(height: 16),
+              const Text('PranaLink',
+                  style: TextStyle(
+                      color: Color(0xFFD9FBE8),
+                      fontSize: 34,
+                      fontWeight: FontWeight.bold)),
+              const Text('Every second counts',
+                  style: TextStyle(color: Color(0xFF8FD5C2))),
+            ],
           ),
-          const SizedBox(height: 16),
-          const Text('PranaLink',
-              style: TextStyle(
-                  color: Color(0xFFD9FBE8),
-                  fontSize: 34,
-                  fontWeight: FontWeight.bold)),
-          const Text('Every second counts',
-              style: TextStyle(color: Color(0xFF8FD5C2))),
-        ],
-      ),
-    ),
-  );
+        ),
+      );
 }
 
 class WavePainter extends CustomPainter {
@@ -1071,11 +1101,11 @@ class LoginPage extends StatefulWidget {
 
 class _LoginState extends State<LoginPage> with TickerProviderStateMixin {
   late final AnimationController _bg =
-  AnimationController(vsync: this, duration: const Duration(seconds: 3))
-    ..repeat();
+      AnimationController(vsync: this, duration: const Duration(seconds: 3))
+        ..repeat();
   late final AnimationController _shake = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 450));
-  bool paramedic = true, hide = true, loading = false;
+  bool paramedic = true, admin = false, hide = true, loading = false;
   String? error;
   String hospital = hospitalLabel(kHospitals[0]);
   final id = TextEditingController(), pw = TextEditingController();
@@ -1094,8 +1124,10 @@ class _LoginState extends State<LoginPage> with TickerProviderStateMixin {
       error = null;
       loading = true;
     });
-    final err = await sim.login(
-        paramedic, paramedic ? id.text.trim() : hospital, pw.text);
+    final err = admin
+        ? await sim.loginAdmin(pw.text)
+        : await sim.login(
+            paramedic, paramedic ? id.text.trim() : hospital, pw.text);
     if (!mounted) return;
     if (err != null) {
       setState(() {
@@ -1105,6 +1137,10 @@ class _LoginState extends State<LoginPage> with TickerProviderStateMixin {
       _shake.forward(from: 0);
       return;
     }
+    if (admin) {
+      Navigator.of(context).pushReplacement(fadeRoute(const AdminHome()));
+      return;
+    }
     if (!paramedic) sim.setViewing(hospital);
     Navigator.of(context)
         .pushReplacement(fadeRoute(Home(paramedic: paramedic, me: hospital)));
@@ -1112,158 +1148,165 @@ class _LoginState extends State<LoginPage> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: Stack(
-      children: [
-        Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF06201B), Color(0xFF0F766E)],
-            ),
-          ),
-        ),
-        Positioned.fill(child: CustomPaint(painter: WavePainter(_bg))),
-        SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: 1),
-                duration: const Duration(milliseconds: 700),
-                curve: Curves.easeOutCubic,
-                builder: (_, v, child) => Opacity(
-                  opacity: v,
-                  child: Transform.translate(
-                      offset: Offset(0, 40 * (1 - v)), child: child),
+        body: Stack(
+          children: [
+            Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF06201B), Color(0xFF0F766E)],
                 ),
-                child: AnimatedBuilder(
-                  animation: _shake,
-                  builder: (_, child) => Transform.translate(
-                    offset: Offset(
-                        sin(_shake.value * pi * 4) * 10 * (1 - _shake.value),
-                        0),
-                    child: child,
-                  ),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 400),
-                    child: Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(22),
-                        child: _form(context),
+              ),
+            ),
+            Positioned.fill(child: CustomPaint(painter: WavePainter(_bg))),
+            SafeArea(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: 1),
+                    duration: const Duration(milliseconds: 700),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, v, child) => Opacity(
+                      opacity: v,
+                      child: Transform.translate(
+                          offset: Offset(0, 40 * (1 - v)), child: child),
+                    ),
+                    child: AnimatedBuilder(
+                      animation: _shake,
+                      builder: (_, child) => Transform.translate(
+                        offset: Offset(
+                            sin(_shake.value * pi * 4) * 10 * (1 - _shake.value),
+                            0),
+                        child: child,
+                      ),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 400),
+                        child: Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(22),
+                            child: _form(context),
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
+          ],
         ),
-      ],
-    ),
-  );
+      );
 
   Widget _form(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      const Row(children: [
-        Icon(Icons.favorite, color: Color(0xFF14B8A6)),
-        SizedBox(width: 8),
-        Text('PranaLink',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-      ]),
-      const SizedBox(height: 4),
-      const Text('Sign in to continue'),
-      const SizedBox(height: 14),
-      SegmentedButton<bool>(
-        segments: const [
-          ButtonSegment(value: true, label: Text('Paramedic')),
-          ButtonSegment(value: false, label: Text('Hospital')),
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(children: [
+            Icon(Icons.favorite, color: Color(0xFF14B8A6)),
+            SizedBox(width: 8),
+            Text('PranaLink',
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+          ]),
+          const SizedBox(height: 4),
+          const Text('Sign in to continue'),
+          const SizedBox(height: 14),
+          SegmentedButton<int>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: 0, label: Text('Paramedic')),
+              ButtonSegment(value: 1, label: Text('Hospital')),
+              ButtonSegment(value: 2, label: Text('Admin')),
+            ],
+            selected: {admin ? 2 : (paramedic ? 0 : 1)},
+            onSelectionChanged: (s) => setState(() {
+              admin = s.first == 2;
+              paramedic = s.first == 0;
+              error = null;
+              pw.clear();
+            }),
+          ),
+          const SizedBox(height: 14),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 300),
+            child: admin
+                ? const SizedBox.shrink(key: ValueKey('none'))
+                : paramedic
+                ? TextField(
+                    key: const ValueKey('id'),
+                    controller: id,
+                    decoration: const InputDecoration(
+                        labelText: 'Vehicle number',
+                        hintText: 'KL-01-AB-1234',
+                        border: OutlineInputBorder()),
+                  )
+                : SizedBox(
+                    key: const ValueKey('hosp'),
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.local_hospital_outlined),
+                      label: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(hospital, overflow: TextOverflow.ellipsis)),
+                      onPressed: () async {
+                        final h = await pickHospital(context, hospital);
+                        if (h != null) setState(() => hospital = h);
+                      },
+                    ),
+                  ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: pw,
+            obscureText: hide,
+            onSubmitted: (_) => _submit(),
+            decoration: InputDecoration(
+              labelText: 'Password',
+              border: const OutlineInputBorder(),
+              suffixIcon: IconButton(
+                icon: Icon(hide ? Icons.visibility : Icons.visibility_off),
+                onPressed: () => setState(() => hide = !hide),
+              ),
+            ),
+          ),
+          if (error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(error!, style: const TextStyle(color: Colors.red)),
+            ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: loading ? null : _submit,
+              child: loading
+                  ? const SizedBox(
+                      height: 18,
+                      width: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Text('Sign in'),
+            ),
+          ),
+          if (paramedic && !admin)
+            Center(
+              child: TextButton(
+                onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const RegisterPage())),
+                child: const Text('New driver? Register here'),
+              ),
+            ),
+          const SizedBox(height: 4),
+          Text(
+            admin
+                ? 'Admin password (set on the server as ADMIN_PASSWORD).'
+                : paramedic
+                    ? 'Sign in with your vehicle number. New drivers can sign in after the admin approves.'
+                    : 'Use the password given to your hospital',
+            style: const TextStyle(fontSize: 13),
+          ),
         ],
-        selected: {paramedic},
-        onSelectionChanged: (s) => setState(() {
-          paramedic = s.first;
-          error = null;
-          pw.clear();
-        }),
-      ),
-      const SizedBox(height: 14),
-      AnimatedSwitcher(
-        duration: const Duration(milliseconds: 300),
-        child: paramedic
-            ? TextField(
-          key: const ValueKey('id'),
-          controller: id,
-          decoration: const InputDecoration(
-              labelText: 'Vehicle number',
-              hintText: 'KL-01-AB-1234',
-              border: OutlineInputBorder()),
-        )
-            : SizedBox(
-          key: const ValueKey('hosp'),
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            icon: const Icon(Icons.local_hospital_outlined),
-            label: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(hospital, overflow: TextOverflow.ellipsis)),
-            onPressed: () async {
-              final h = await pickHospital(context, hospital);
-              if (h != null) setState(() => hospital = h);
-            },
-          ),
-        ),
-      ),
-      const SizedBox(height: 12),
-      TextField(
-        controller: pw,
-        obscureText: hide,
-        onSubmitted: (_) => _submit(),
-        decoration: InputDecoration(
-          labelText: 'Password',
-          border: const OutlineInputBorder(),
-          suffixIcon: IconButton(
-            icon: Icon(hide ? Icons.visibility : Icons.visibility_off),
-            onPressed: () => setState(() => hide = !hide),
-          ),
-        ),
-      ),
-      if (error != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Text(error!, style: const TextStyle(color: Colors.red)),
-        ),
-      const SizedBox(height: 14),
-      SizedBox(
-        width: double.infinity,
-        child: FilledButton(
-          onPressed: loading ? null : _submit,
-          child: loading
-              ? const SizedBox(
-              height: 18,
-              width: 18,
-              child: CircularProgressIndicator(strokeWidth: 2))
-              : const Text('Sign in'),
-        ),
-      ),
-      if (paramedic)
-        Center(
-          child: TextButton(
-            onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const RegisterPage())),
-            child: const Text('New driver? Register here'),
-          ),
-        ),
-      const SizedBox(height: 4),
-      Text(
-        paramedic
-            ? 'Sign in with your vehicle number. New drivers can sign in after the admin approves.'
-            : 'Use the password given to your hospital',
-        style: const TextStyle(fontSize: 13),
-      ),
-    ],
-  );
+      );
 }
 
 class DirectoryBody extends StatefulWidget {
@@ -1282,120 +1325,120 @@ class _DirState extends State<DirectoryBody> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: sim,
-    builder: (_, __) {
-      final list = kHospitals.where((h) {
-        if (type == 1 && !h.gov) return false;
-        if (type == 2 && h.gov) return false;
-        if (district != null && h.district != district) return false;
-        return '${h.name} ${h.place} ${h.district}'
-            .toLowerCase()
-            .contains(q.toLowerCase());
-      }).toList();
-      return Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-            child: TextField(
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                hintText: 'Search hospital, place or district',
-                border: OutlineInputBorder(),
-              ),
-              onChanged: (v) => setState(() => q = v),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(children: [
-              for (final e in {0: 'All', 1: 'Government', 2: 'Private'}.entries)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(e.value),
-                    selected: type == e.key,
-                    onSelected: (_) => setState(() => type = e.key),
+        listenable: sim,
+        builder: (_, __) {
+          final list = kHospitals.where((h) {
+            if (type == 1 && !h.gov) return false;
+            if (type == 2 && h.gov) return false;
+            if (district != null && h.district != district) return false;
+            return '${h.name} ${h.place} ${h.district}'
+                .toLowerCase()
+                .contains(q.toLowerCase());
+          }).toList();
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+                child: TextField(
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.search),
+                    hintText: 'Search hospital, place or district',
+                    border: OutlineInputBorder(),
                   ),
+                  onChanged: (v) => setState(() => q = v),
                 ),
-            ]),
-          ),
-          SizedBox(
-            height: 48,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              children: [
-                for (final d in [null, ...kDistricts])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(d ?? 'All districts'),
-                      selected: district == d,
-                      onSelected: (_) => setState(() => district = d),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                  '${list.length} of ${kHospitals.length} hospitals (major hospitals only)'),
-            ),
-          ),
-          Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.all(12),
-              itemCount: list.length,
-              itemBuilder: (_, i) {
-                final h = list[i];
-                final label = hospitalLabel(h);
-                final selected = label == sim.hospital;
-                return TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: 1),
-                  duration: Duration(milliseconds: 300 + min(i, 10) * 40),
-                  builder: (_, v, child) => Opacity(
-                    opacity: v,
-                    child: Transform.translate(
-                        offset: Offset(0, 20 * (1 - v)), child: child),
-                  ),
-                  child: Card(
-                    shape: selected
-                        ? RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: BorderSide(
-                            color: Theme.of(context).colorScheme.primary,
-                            width: 2))
-                        : null,
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        child: Icon(h.gov
-                            ? Icons.account_balance
-                            : Icons.local_hospital),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(children: [
+                  for (final e in {0: 'All', 1: 'Government', 2: 'Private'}.entries)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(e.value),
+                        selected: type == e.key,
+                        onSelected: (_) => setState(() => type = e.key),
                       ),
-                      title: Text(h.name),
-                      subtitle: Text(
-                          '${h.place}, ${h.district} · ${h.gov ? 'Government' : 'Private'}'),
-                      trailing: widget.canSelect
-                          ? FilledButton.tonal(
-                        onPressed: sim.sent
-                            ? null
-                            : () => widget.onSelect(label),
-                        child: Text(selected ? 'Selected' : 'Select'),
-                      )
-                          : null,
                     ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
+                ]),
+              ),
+              SizedBox(
+                height: 48,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  children: [
+                    for (final d in [null, ...kDistricts])
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(d ?? 'All districts'),
+                          selected: district == d,
+                          onSelected: (_) => setState(() => district = d),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                      '${list.length} of ${kHospitals.length} hospitals (major hospitals only)'),
+                ),
+              ),
+              Expanded(
+                child: ListView.builder(
+                  padding: const EdgeInsets.all(12),
+                  itemCount: list.length,
+                  itemBuilder: (_, i) {
+                    final h = list[i];
+                    final label = hospitalLabel(h);
+                    final selected = label == sim.hospital;
+                    return TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: 1),
+                      duration: Duration(milliseconds: 300 + min(i, 10) * 40),
+                      builder: (_, v, child) => Opacity(
+                        opacity: v,
+                        child: Transform.translate(
+                            offset: Offset(0, 20 * (1 - v)), child: child),
+                      ),
+                      child: Card(
+                        shape: selected
+                            ? RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                side: BorderSide(
+                                    color: Theme.of(context).colorScheme.primary,
+                                    width: 2))
+                            : null,
+                        child: ListTile(
+                          leading: CircleAvatar(
+                            child: Icon(h.gov
+                                ? Icons.account_balance
+                                : Icons.local_hospital),
+                          ),
+                          title: Text(h.name),
+                          subtitle: Text(
+                              '${h.place}, ${h.district} · ${h.gov ? 'Government' : 'Private'}'),
+                          trailing: widget.canSelect
+                              ? FilledButton.tonal(
+                                  onPressed: sim.sent
+                                      ? null
+                                      : () => widget.onSelect(label),
+                                  child: Text(selected ? 'Selected' : 'Select'),
+                                )
+                              : null,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          );
+        },
       );
-    },
-  );
 }
 
 
@@ -1454,7 +1497,7 @@ class _RegisterState extends State<RegisterPage> {
   }
 
   Widget _field(TextEditingController c, String label,
-      {String? hint, TextInputType? type, bool secret = false}) =>
+          {String? hint, TextInputType? type, bool secret = false}) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: TextField(
@@ -1467,9 +1510,9 @@ class _RegisterState extends State<RegisterPage> {
             border: const OutlineInputBorder(),
             suffixIcon: secret
                 ? IconButton(
-              icon: Icon(hide ? Icons.visibility : Icons.visibility_off),
-              onPressed: () => setState(() => hide = !hide),
-            )
+                    icon: Icon(hide ? Icons.visibility : Icons.visibility_off),
+                    onPressed: () => setState(() => hide = !hide),
+                  )
                 : null,
           ),
         ),
@@ -1477,71 +1520,71 @@ class _RegisterState extends State<RegisterPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Driver registration')),
-    body: SafeArea(
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
-            child: done
-                ? Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.hourglass_top,
-                    size: 64, color: Color(0xFFB45309)),
-                const SizedBox(height: 12),
-                const Text('Registered. Waiting for admin approval.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                        fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 8),
-                const Text(
-                    'The admin will check your details, may call you, and then approve your account. You can sign in after that.',
-                    textAlign: TextAlign.center),
-                const SizedBox(height: 20),
-                FilledButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Back to sign in'),
-                ),
-              ],
-            )
-                : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _field(name, 'Driver name'),
-                _field(phone, 'Phone number',
-                    type: TextInputType.phone),
-                _field(vehicle, 'Vehicle number',
-                    hint: 'KL-01-AB-1234'),
-                _field(pw, 'Password', secret: true),
-                _field(pw2, 'Confirm password', secret: true),
-                if (error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Text(error!,
-                        style: const TextStyle(color: Colors.red)),
-                  ),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: loading ? null : _submit,
-                    child: loading
-                        ? const SizedBox(
-                        height: 18,
-                        width: 18,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2))
-                        : const Text('Register'),
-                  ),
-                ),
-              ],
+        appBar: AppBar(title: const Text('Driver registration')),
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 400),
+                child: done
+                    ? Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.hourglass_top,
+                              size: 64, color: Color(0xFFB45309)),
+                          const SizedBox(height: 12),
+                          const Text('Registered. Waiting for admin approval.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                  fontSize: 18, fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 8),
+                          const Text(
+                              'The admin will check your details, may call you, and then approve your account. You can sign in after that.',
+                              textAlign: TextAlign.center),
+                          const SizedBox(height: 20),
+                          FilledButton(
+                            onPressed: () => Navigator.of(context).pop(),
+                            child: const Text('Back to sign in'),
+                          ),
+                        ],
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _field(name, 'Driver name'),
+                          _field(phone, 'Phone number',
+                              type: TextInputType.phone),
+                          _field(vehicle, 'Vehicle number',
+                              hint: 'KL-01-AB-1234'),
+                          _field(pw, 'Password', secret: true),
+                          _field(pw2, 'Confirm password', secret: true),
+                          if (error != null)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: Text(error!,
+                                  style: const TextStyle(color: Colors.red)),
+                            ),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton(
+                              onPressed: loading ? null : _submit,
+                              child: loading
+                                  ? const SizedBox(
+                                      height: 18,
+                                      width: 18,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2))
+                                  : const Text('Register'),
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
             ),
           ),
         ),
-      ),
-    ),
-  );
+      );
 }
 
 
@@ -1561,89 +1604,518 @@ class _LiveMapState extends State<LiveMapCard> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: sim,
-    builder: (_, __) {
-      if (sim.aLat == null || sim.hLat == null) {
-        return Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(sim.sent
-                ? 'Waiting for the ambulance location...'
-                : 'The live map appears after the alert is sent.'),
-          ),
-        );
-      }
-      final a = LatLng(sim.aLat!, sim.aLng!);
-      final h = LatLng(sim.hLat!, sim.hLng!);
-      final km = sim.distanceKm;
-      return Card(
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          children: [
-            ListTile(
-              leading: const Icon(Icons.route),
-              title: Text(km == null
-                  ? 'Live location'
-                  : '${km.toStringAsFixed(1)} km away · ETA ${mmss(sim.eta)}'),
-              subtitle: Text(sim.hExact
-                  ? 'Straight-line distance, rough ETA'
-                  : 'Hospital position is not verified yet (approximate)'),
-              trailing: IconButton(
-                tooltip: 'Show ambulance and hospital',
-                icon: const Icon(Icons.center_focus_strong),
-                onPressed: () => _fit(a, h),
+        listenable: sim,
+        builder: (_, __) {
+          if (sim.aLat == null || sim.hLat == null) {
+            return Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(sim.sent
+                    ? 'Waiting for the ambulance location...'
+                    : 'The live map appears after the alert is sent.'),
               ),
-            ),
-            SizedBox(
-              height: 260,
-              child: FlutterMap(
-                mapController: _ctl,
-                options: MapOptions(
-                  initialCameraFit: CameraFit.coordinates(
-                      coordinates: [a, h],
-                      padding: const EdgeInsets.all(48),
-                      maxZoom: 16),
-                ),
-                children: [
-                  TileLayer(
-                    urlTemplate:
-                    'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                    userAgentPackageName: 'com.vikasthra.pranalink',
+            );
+          }
+          final a = LatLng(sim.aLat!, sim.aLng!);
+          final h = LatLng(sim.hLat!, sim.hLng!);
+          final km = sim.distanceKm;
+          return Card(
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.route),
+                  title: Text(km == null
+                      ? 'Live location'
+                      : '${km.toStringAsFixed(1)} km away · ETA ${mmss(sim.eta)}'),
+                  subtitle: Text(sim.hExact
+                      ? 'Straight-line distance, rough ETA'
+                      : 'Hospital position is not verified yet (approximate)'),
+                  trailing: IconButton(
+                    tooltip: 'Show ambulance and hospital',
+                    icon: const Icon(Icons.center_focus_strong),
+                    onPressed: () => _fit(a, h),
                   ),
-                  if (sim.track.length > 1)
-                    PolylineLayer(polylines: [
-                      Polyline(
-                          points: sim.track,
-                          strokeWidth: 4,
-                          color: const Color(0xFF0F766E)),
-                    ]),
-                  MarkerLayer(markers: [
-                    Marker(
-                      point: h,
-                      width: 44,
-                      height: 44,
-                      child: const Icon(Icons.local_hospital,
-                          color: Colors.red, size: 36),
+                ),
+                SizedBox(
+                  height: 260,
+                  child: FlutterMap(
+                    mapController: _ctl,
+                    options: MapOptions(
+                      initialCameraFit: CameraFit.coordinates(
+                          coordinates: [a, h],
+                          padding: const EdgeInsets.all(48),
+                          maxZoom: 16),
                     ),
-                    Marker(
-                      point: a,
-                      width: 44,
-                      height: 44,
-                      child: const Icon(Icons.emergency,
-                          color: Color(0xFF0F766E), size: 36),
-                    ),
-                  ]),
-                ],
-              ),
+                    children: [
+                      TileLayer(
+                        urlTemplate:
+                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                        userAgentPackageName: 'com.vikasthra.pranalink',
+                      ),
+                      if (sim.track.length > 1)
+                        PolylineLayer(polylines: [
+                          Polyline(
+                              points: sim.track,
+                              strokeWidth: 4,
+                              color: const Color(0xFF0F766E)),
+                        ]),
+                      MarkerLayer(markers: [
+                        Marker(
+                          point: h,
+                          width: 44,
+                          height: 44,
+                          child: const Icon(Icons.local_hospital,
+                              color: Colors.red, size: 36),
+                        ),
+                        Marker(
+                          point: a,
+                          width: 44,
+                          height: 44,
+                          child: const Icon(Icons.emergency,
+                              color: Color(0xFF0F766E), size: 36),
+                        ),
+                      ]),
+                    ],
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.all(6),
+                  child: Text('Map data © OpenStreetMap contributors',
+                      style: TextStyle(fontSize: 11)),
+                ),
+              ],
             ),
-            const Padding(
-              padding: EdgeInsets.all(6),
-              child: Text('Map data © OpenStreetMap contributors',
-                  style: TextStyle(fontSize: 11)),
+          );
+        },
+      );
+}
+
+
+// ================= Admin panel (inside the app) =================
+
+class AdminHome extends StatefulWidget {
+  const AdminHome({super.key});
+  @override
+  State<AdminHome> createState() => _AdminHomeState();
+}
+
+class _AdminHomeState extends State<AdminHome> {
+  int tab = 0;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(
+          title: const Text('PranaLink Admin'),
+          actions: [
+            IconButton(
+              tooltip: 'Sign out',
+              icon: const Icon(Icons.logout),
+              onPressed: () {
+                sim.logout();
+                Navigator.of(context)
+                    .pushReplacement(fadeRoute(const LoginPage()));
+              },
             ),
           ],
         ),
+        body: tab == 0 ? const AdminDrivers() : const AdminLocations(),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: tab,
+          onDestinationSelected: (i) => setState(() => tab = i),
+          destinations: const [
+            NavigationDestination(
+                icon: Icon(Icons.badge_outlined), label: 'Drivers'),
+            NavigationDestination(
+                icon: Icon(Icons.place_outlined), label: 'Hospital locations'),
+          ],
+        ),
       );
-    },
-  );
+}
+
+Color _adminStatusColor(String s) => switch (s) {
+      'approved' => const Color(0xFF15803D),
+      'pending' => const Color(0xFFB45309),
+      _ => const Color(0xFFB91C1C),
+    };
+
+class AdminDrivers extends StatefulWidget {
+  const AdminDrivers({super.key});
+  @override
+  State<AdminDrivers> createState() => _AdminDriversState();
+}
+
+class _AdminDriversState extends State<AdminDrivers> {
+  String filter = 'pending'; // '' = all
+  List<dynamic> list = [];
+  String? error;
+  bool loading = true;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    _timer = Timer.periodic(const Duration(seconds: 10), (_) => _load());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final r = await sim.adminCall(
+          'GET', '/admin/drivers${filter.isEmpty ? '' : '?status=$filter'}');
+      if (!mounted) return;
+      setState(() {
+        list = r as List;
+        error = null;
+        loading = false;
+      });
+    } on ApiError catch (e) {
+      if (mounted) {
+        setState(() {
+          error = e.message;
+          loading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          error = 'Cannot reach the server';
+          loading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _act(int id, String action) async {
+    try {
+      await sim.adminCall('POST', '/admin/drivers/$id/$action');
+      await _load();
+    } on ApiError catch (e) {
+      if (mounted) setState(() => error = e.message);
+    } catch (_) {
+      if (mounted) setState(() => error = 'Cannot reach the server');
+    }
+  }
+
+  String _when(dynamic ts) {
+    final d = DateTime.fromMillisecondsSinceEpoch(((ts as num) * 1000).round());
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${two(d.day)}/${two(d.month)} ${two(d.hour)}:${two(d.minute)}';
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+        children: [
+          SizedBox(
+            height: 56,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.all(10),
+              children: [
+                for (final f in const {
+                  'pending': 'Pending',
+                  'approved': 'Approved',
+                  'rejected': 'Rejected',
+                  'blocked': 'Blocked',
+                  '': 'All',
+                }.entries)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(f.value),
+                      selected: filter == f.key,
+                      onSelected: (_) {
+                        setState(() {
+                          filter = f.key;
+                          loading = true;
+                        });
+                        _load();
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (error != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text(error!, style: const TextStyle(color: Colors.red)),
+            ),
+          Expanded(
+            child: loading
+                ? const Center(child: CircularProgressIndicator())
+                : list.isEmpty
+                    ? const Center(child: Text('No drivers here.'))
+                    : ListView.builder(
+                        padding: const EdgeInsets.all(12),
+                        itemCount: list.length,
+                        itemBuilder: (_, i) {
+                          final d = list[i] as Map<String, dynamic>;
+                          final st = '${d['status']}';
+                          final id = d['id'] as int;
+                          return Card(
+                            child: Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text('${d['vehicle_no']}',
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 16)),
+                                      Text(st.toUpperCase(),
+                                          style: TextStyle(
+                                              color: _adminStatusColor(st),
+                                              fontWeight: FontWeight.bold)),
+                                    ],
+                                  ),
+                                  Text('${d['driver_name']}  ·  ${d['phone']}'),
+                                  Text('Registered ${_when(d['created'])}',
+                                      style: const TextStyle(fontSize: 12)),
+                                  const SizedBox(height: 8),
+                                  Wrap(spacing: 8, children: [
+                                    if (st != 'approved')
+                                      FilledButton(
+                                          onPressed: () => _act(id, 'approve'),
+                                          child: const Text('Approve')),
+                                    if (st == 'pending')
+                                      OutlinedButton(
+                                          onPressed: () => _act(id, 'reject'),
+                                          child: const Text('Reject')),
+                                    if (st == 'approved')
+                                      OutlinedButton(
+                                          onPressed: () => _act(id, 'block'),
+                                          child: const Text('Block')),
+                                  ]),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+          ),
+        ],
+      );
+}
+
+class AdminLocations extends StatefulWidget {
+  const AdminLocations({super.key});
+  @override
+  State<AdminLocations> createState() => _AdminLocationsState();
+}
+
+class _AdminLocationsState extends State<AdminLocations> {
+  String filter = 'unverified'; // unverified | missing | verified | all
+  List<dynamic> all = [];
+  String? error;
+  bool loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final r = await sim.adminCall('GET', '/admin/hospital-locations');
+      if (!mounted) return;
+      setState(() {
+        all = r as List;
+        error = null;
+        loading = false;
+      });
+    } on ApiError catch (e) {
+      if (mounted) {
+        setState(() {
+          error = e.message;
+          loading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          error = 'Cannot reach the server';
+          loading = false;
+        });
+      }
+    }
+  }
+
+  LatLng? _parse(String s) {
+    final m = RegExp(r'(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)')
+        .firstMatch(s);
+    if (m == null) return null;
+    return LatLng(double.parse(m.group(1)!), double.parse(m.group(2)!));
+  }
+
+  Future<void> _edit(Map<String, dynamic> h) async {
+    final c = TextEditingController(
+        text: h['lat'] == null
+            ? ''
+            : '${(h['lat'] as num).toStringAsFixed(5)}, ${(h['lng'] as num).toStringAsFixed(5)}');
+    final saved = await showDialog<LatLng>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setD) {
+        final p = _parse(c.text);
+        return AlertDialog(
+          title: Text('${h['label']}', style: const TextStyle(fontSize: 16)),
+          content: SizedBox(
+            width: 360,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: c,
+                  decoration: const InputDecoration(
+                      labelText: 'Latitude, longitude',
+                      hintText: '8.5241, 76.9366',
+                      border: OutlineInputBorder()),
+                  onChanged: (_) => setD(() {}),
+                ),
+                const SizedBox(height: 8),
+                if (p != null)
+                  SizedBox(
+                    height: 200,
+                    child: FlutterMap(
+                      key: ValueKey('${p.latitude},${p.longitude}'),
+                      options: MapOptions(initialCenter: p, initialZoom: 16),
+                      children: [
+                        TileLayer(
+                          urlTemplate:
+                              'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                          userAgentPackageName: 'com.vikasthra.pranalink',
+                        ),
+                        MarkerLayer(markers: [
+                          Marker(
+                            point: p,
+                            width: 40,
+                            height: 40,
+                            child: const Icon(Icons.local_hospital,
+                                color: Colors.red, size: 32),
+                          ),
+                        ]),
+                      ],
+                    ),
+                  )
+                else
+                  const Text(
+                      'Paste coordinates from Google Maps (right-click the hospital, click the numbers).',
+                      style: TextStyle(fontSize: 12)),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel')),
+            FilledButton(
+                onPressed: p == null ? null : () => Navigator.pop(ctx, p),
+                child: const Text('Save as verified')),
+          ],
+        );
+      }),
+    );
+    if (saved == null) return;
+    try {
+      await sim.adminCall('POST', '/admin/hospital-locations', {
+        'label': h['label'],
+        'lat': saved.latitude,
+        'lng': saved.longitude,
+      });
+      await _load();
+    } on ApiError catch (e) {
+      if (mounted) setState(() => error = e.message);
+    } catch (_) {
+      if (mounted) setState(() => error = 'Cannot reach the server');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = all.where((h) {
+      final m = h as Map<String, dynamic>;
+      return switch (filter) {
+        'missing' => m['lat'] == null,
+        'verified' => m['verified'] == true,
+        'unverified' => m['verified'] != true,
+        _ => true,
+      };
+    }).toList();
+    return Column(
+      children: [
+        SizedBox(
+          height: 56,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.all(10),
+            children: [
+              for (final f in const {
+                'unverified': 'Not verified',
+                'missing': 'Missing',
+                'verified': 'Verified',
+                'all': 'All',
+              }.entries)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(f.value),
+                    selected: filter == f.key,
+                    onSelected: (_) => setState(() => filter = f.key),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (error != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(error!, style: const TextStyle(color: Colors.red)),
+          ),
+        Expanded(
+          child: loading
+              ? const Center(child: CircularProgressIndicator())
+              : list.isEmpty
+                  ? const Center(child: Text('Nothing here.'))
+                  : ListView.builder(
+                      padding: const EdgeInsets.all(12),
+                      itemCount: list.length,
+                      itemBuilder: (_, i) {
+                        final h = list[i] as Map<String, dynamic>;
+                        final ok = h['verified'] == true;
+                        final has = h['lat'] != null;
+                        return Card(
+                          child: ListTile(
+                            title: Text('${h['label']}'),
+                            subtitle: Text(
+                                '${h['district']}  ·  ${has ? '${(h['lat'] as num).toStringAsFixed(4)}, ${(h['lng'] as num).toStringAsFixed(4)}' : 'No location yet'}'),
+                            leading: Icon(
+                                ok ? Icons.check_circle : Icons.help_outline,
+                                color: ok
+                                    ? const Color(0xFF15803D)
+                                    : const Color(0xFFB45309)),
+                            trailing: IconButton(
+                              tooltip: 'Edit location',
+                              icon: const Icon(Icons.edit_location_alt_outlined),
+                              onPressed: () => _edit(h),
+                            ),
+                            onTap: () => _edit(h),
+                          ),
+                        );
+                      },
+                    ),
+        ),
+      ],
+    );
+  }
 }
