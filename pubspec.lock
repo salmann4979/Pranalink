@@ -500,10 +500,10 @@ packages:
     dependency: transitive
     description:
       name: proj4dart
-      sha256: ddcedc1f7876e62717de43ab3491e2829bdad0b028261805f94aa080967e5859
+      sha256: "148a8eca049d0138f17e5b7f86a8a3c7563e6bf081e7df96c085c0c48ab6c624"
       url: "https://pub.dev"
     source: hosted
-    version: "3.0.0"
+    version: "3.0.1"
   pub_semver:
     dependency: transitive
     description:
