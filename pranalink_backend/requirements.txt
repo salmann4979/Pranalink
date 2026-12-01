@@ -8,3 +8,4 @@ PyJWT
 pwdlib[argon2]
 python-multipart
 passlib[bcrypt]
+passlib[bcrypt]
