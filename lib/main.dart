@@ -68,13 +68,12 @@ class Sim extends ChangeNotifier {
   // ---------- backend connection ----------
   /// Where the backend is. Change the port/address here, or run with
   /// --dart-define=SERVER_URL=https://your-server.example.com
-  static String defaultUrl() {
-    const fromEnv = String.fromEnvironment('SERVER_URL');
-    if (fromEnv.isNotEmpty) return fromEnv;
-    return (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
-        ? 'http://10.0.2.2:8001' // Android emulator -> host Mac
-        : 'http://127.0.0.1:8001'; // macOS / iOS simulator / local web
-  }
+static String defaultUrl() {
+  const fromEnv = String.fromEnvironment('SERVER_URL');
+  if (fromEnv.isNotEmpty) return fromEnv;
+
+  return 'https://pranalink.onrender.com';
+}
 
   String baseUrl = defaultUrl();
   String? token;
