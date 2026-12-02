@@ -1,4 +1,5 @@
-name: Build PranaLink Web
+
+name: Build and Deploy PranaLink
 
 on:
   push:
@@ -7,7 +8,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
+  build-and-deploy:
     runs-on: ubuntu-latest
 
     steps:
@@ -22,8 +23,10 @@ jobs:
       - name: Build Flutter Web
         run: flutter build web --release
 
-      - name: Upload build
-        uses: actions/upload-artifact@v4
+      - name: Deploy to Firebase Hosting
+        uses: FirebaseExtended/action-hosting-deploy@v0
         with:
-          name: pranalink-web
-          path: build/web/
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: pranalink-38728
+          channelId: live
